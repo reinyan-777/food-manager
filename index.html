@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>食材管理アプリ</title>
+
+<!-- PWA: iPhoneのホーム画面アプリ化 -->
+<link rel="manifest" href="manifest.json" />
+<meta name="theme-color" content="#4caf72" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="apple-mobile-web-app-title" content="食材管理" />
+<link rel="apple-touch-icon" href="apple-touch-icon.png" />
+<style>
+  :root {
+    --bg: #f5f7f5;
+    --card: #ffffff;
+    --text: #2b2f2b;
+    --muted: #8a948a;
+    --accent: #4caf72;
+    --accent-dark: #3a9960;
+    --border: #e3e8e3;
+    --danger: #e5534b;
+    --warn: #e9a23b;
+    --safe: #4caf72;
+    --shadow: 0 2px 12px rgba(0,0,0,0.06);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+    padding: 0 0 60px;
+  }
+  header {
+    background: linear-gradient(135deg, var(--accent) 0%, var(--accent-dark) 100%);
+    color: #fff;
+    padding: calc(28px + env(safe-area-inset-top)) 20px 24px;
+    text-align: center;
+    box-shadow: var(--shadow);
+  }
+  header h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: 0.02em; }
+  header p { font-size: 0.85rem; opacity: 0.9; margin-top: 4px; }
+  .container { max-width: 720px; margin: 0 auto; padding: 0 16px; }
+
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin: 20px 0;
+  }
+  .stat {
+    background: var(--card);
+    border-radius: 14px;
+    padding: 14px 8px;
+    text-align: center;
+    box-shadow: var(--shadow);
+  }
+  .stat .num { font-size: 1.6rem; font-weight: 700; }
+  .stat .label { font-size: 0.72rem; color: var(--muted); }
+  .stat.danger .num { color: var(--danger); }
+  .stat.warn .num { color: var(--warn); }
+  .stat.total .num { color: var(--accent); }
+
+  .card {
+    background: var(--card);
+    border-radius: 16px;
+    box-shadow: var(--shadow);
+    padding: 18px;
+    margin-bottom: 18px;
+  }
+  .card h2 { font-size: 1rem; margin-bottom: 14px; display: flex; align-items: center; gap: 6px; }
+
+  form .row { display: flex; gap: 10px; flex-wrap: wrap; }
+  .field { flex: 1; min-width: 130px; margin-bottom: 12px; }
+  .field.full { flex-basis: 100%; }
+  label { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 4px; }
+  input, select {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font-size: 0.95rem;
+    font-family: inherit;
+    background: #fafcfa;
+    transition: border-color 0.15s;
+  }
+  input:focus, select:focus { outline: none; border-color: var(--accent); }
+  button {
+    cursor: pointer;
+    font-family: inherit;
+    border: none;
+    border-radius: 10px;
+    font-size: 0.95rem;
+    transition: filter 0.15s, transform 0.05s;
+  }
+  button:active { transform: scale(0.97); }
+  .btn-primary {
+    background: var(--accent);
+    color: #fff;
+    padding: 12px 20px;
+    font-weight: 600;
+    width: 100%;
+  }
+  .btn-primary:hover { filter: brightness(1.05); }
+
+  .controls { display: flex; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+  .controls input, .controls select { flex: 1; min-width: 120px; }
+
+  ul.list { list-style: none; }
+  li.item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: var(--card);
+    border-radius: 14px;
+    padding: 14px 16px;
+    margin-bottom: 10px;
+    box-shadow: var(--shadow);
+    border-left: 5px solid var(--safe);
+  }
+  li.item.expired { border-left-color: var(--danger); }
+  li.item.soon { border-left-color: var(--warn); }
+  .item-icon { font-size: 1.5rem; }
+  .item-main { flex: 1; min-width: 0; }
+  .item-name { font-weight: 600; font-size: 1rem; }
+  .item-meta { font-size: 0.78rem; color: var(--muted); display: flex; gap: 10px; flex-wrap: wrap; margin-top: 2px; }
+  .badge {
+    font-size: 0.7rem;
+    padding: 2px 8px;
+    border-radius: 20px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .badge.expired { background: #fde8e7; color: var(--danger); }
+  .badge.soon { background: #fdf2e0; color: var(--warn); }
+  .badge.safe { background: #e7f5ec; color: var(--safe); }
+  .item-actions { display: flex; gap: 6px; }
+  .icon-btn {
+    background: transparent;
+    padding: 6px 8px;
+    font-size: 1rem;
+    border-radius: 8px;
+    color: var(--muted);
+  }
+  .icon-btn:hover { background: var(--bg); }
+  .empty { text-align: center; color: var(--muted); padding: 40px 20px; }
+  .empty .big { font-size: 2.5rem; }
+  .footer-note { text-align: center; font-size: 0.72rem; color: var(--muted); margin-top: 10px; }
+</style>
+</head>
+<body>
+  <header>
+    <h1>🥗 食材管理アプリ</h1>
+    <p>賞味期限を逃さず、食品ロスを減らそう</p>
+  </header>
+
+  <div class="container">
+    <div class="stats">
+      <div class="stat total"><div class="num" id="statTotal">0</div><div class="label">登録中</div></div>
+      <div class="stat warn"><div class="num" id="statSoon">0</div><div class="label">3日以内</div></div>
+      <div class="stat danger"><div class="num" id="statExpired">0</div><div class="label">期限切れ</div></div>
+    </div>
+
+    <div class="card">
+      <h2>➕ 食材を追加</h2>
+      <form id="addForm">
+        <div class="row">
+          <div class="field full">
+            <label for="name">食材名</label>
+            <input type="text" id="name" placeholder="例：牛乳、トマト、鶏むね肉" required />
+          </div>
+          <div class="field">
+            <label for="category">カテゴリ</label>
+            <select id="category">
+              <option value="野菜">🥬 野菜</option>
+              <option value="果物">🍎 果物</option>
+              <option value="肉">🍖 肉</option>
+              <option value="魚">🐟 魚</option>
+              <option value="乳製品">🥛 乳製品</option>
+              <option value="卵">🥚 卵</option>
+              <option value="調味料">🧂 調味料</option>
+              <option value="冷凍">🧊 冷凍</option>
+              <option value="その他">📦 その他</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="qty">数量</label>
+            <input type="text" id="qty" placeholder="例：1本、500g" />
+          </div>
+          <div class="field">
+            <label for="expiry">賞味期限</label>
+            <input type="date" id="expiry" required />
+          </div>
+        </div>
+        <button type="submit" class="btn-primary">追加する</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>📋 食材リスト</h2>
+      <div class="controls">
+        <input type="text" id="search" placeholder="🔍 名前で検索" />
+        <select id="filterCat">
+          <option value="">すべてのカテゴリ</option>
+        </select>
+      </div>
+      <ul class="list" id="list"></ul>
+    </div>
+
+    <p class="footer-note">データはこのブラウザに保存されます（サーバー送信なし）</p>
+  </div>
+
+<script>
+  const CATEGORIES = {
+    "野菜": "🥬", "果物": "🍎", "肉": "🍖", "魚": "🐟",
+    "乳製品": "🥛", "卵": "🥚", "調味料": "🧂", "冷凍": "🧊", "その他": "📦"
+  };
+  const STORAGE_KEY = "foodManager.items.v1";
+  let items = load();
+
+  const $ = (id) => document.getElementById(id);
+
+  function load() {
+    try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; }
+    catch { return []; }
+  }
+  function save() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+  }
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+
+  function daysUntil(dateStr) {
+    const today = new Date(); today.setHours(0,0,0,0);
+    const d = new Date(dateStr); d.setHours(0,0,0,0);
+    return Math.round((d - today) / 86400000);
+  }
+
+  function statusOf(dateStr) {
+    const n = daysUntil(dateStr);
+    if (n < 0) return "expired";
+    if (n <= 3) return "soon";
+    return "safe";
+  }
+
+  function statusLabel(dateStr) {
+    const n = daysUntil(dateStr);
+    if (n < 0) return `${Math.abs(n)}日超過`;
+    if (n === 0) return "今日まで";
+    return `あと${n}日`;
+  }
+
+  // Populate filter dropdown
+  (function initFilter() {
+    const sel = $("filterCat");
+    Object.keys(CATEGORIES).forEach(cat => {
+      const o = document.createElement("option");
+      o.value = cat; o.textContent = `${CATEGORIES[cat]} ${cat}`;
+      sel.appendChild(o);
+    });
+  })();
+
+  // Default expiry = today + 5 days
+  (function defaultDate() {
+    const d = new Date(); d.setDate(d.getDate() + 5);
+    $("expiry").value = d.toISOString().slice(0, 10);
+  })();
+
+  $("addForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const name = $("name").value.trim();
+    if (!name) return;
+    items.push({
+      id: uid(),
+      name,
+      category: $("category").value,
+      qty: $("qty").value.trim(),
+      expiry: $("expiry").value
+    });
+    save();
+    e.target.reset();
+    // reset default date again
+    const d = new Date(); d.setDate(d.getDate() + 5);
+    $("expiry").value = d.toISOString().slice(0, 10);
+    $("name").focus();
+    render();
+  });
+
+  $("search").addEventListener("input", render);
+  $("filterCat").addEventListener("change", render);
+
+  function removeItem(id) {
+    const it = items.find(i => i.id === id);
+    if (it && confirm(`「${it.name}」を削除しますか？`)) {
+      items = items.filter(i => i.id !== id);
+      save(); render();
+    }
+  }
+
+  function editItem(id) {
+    const it = items.find(i => i.id === id);
+    if (!it) return;
+    const newName = prompt("食材名", it.name);
+    if (newName === null) return;
+    const newQty = prompt("数量", it.qty || "");
+    if (newQty === null) return;
+    const newExpiry = prompt("賞味期限 (YYYY-MM-DD)", it.expiry);
+    if (newExpiry === null) return;
+    it.name = newName.trim() || it.name;
+    it.qty = newQty.trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(newExpiry)) it.expiry = newExpiry;
+    save(); render();
+  }
+
+  function render() {
+    const q = $("search").value.trim().toLowerCase();
+    const cat = $("filterCat").value;
+    const list = $("list");
+
+    // stats based on all items
+    $("statTotal").textContent = items.length;
+    $("statSoon").textContent = items.filter(i => statusOf(i.expiry) === "soon").length;
+    $("statExpired").textContent = items.filter(i => statusOf(i.expiry) === "expired").length;
+
+    let shown = items
+      .filter(i => !q || i.name.toLowerCase().includes(q))
+      .filter(i => !cat || i.category === cat)
+      .slice()
+      .sort((a, b) => new Date(a.expiry) - new Date(b.expiry));
+
+    if (shown.length === 0) {
+      list.innerHTML = `<div class="empty"><div class="big">🍽️</div>
+        <p>${items.length === 0 ? "まだ食材がありません。上から追加してみましょう！" : "該当する食材がありません"}</p></div>`;
+      return;
+    }
+
+    list.innerHTML = "";
+    shown.forEach(it => {
+      const st = statusOf(it.expiry);
+      const li = document.createElement("li");
+      li.className = `item ${st}`;
+      li.innerHTML = `
+        <span class="item-icon">${CATEGORIES[it.category] || "📦"}</span>
+        <div class="item-main">
+          <div class="item-name">${escapeHtml(it.name)}</div>
+          <div class="item-meta">
+            <span>${escapeHtml(it.category)}</span>
+            ${it.qty ? `<span>${escapeHtml(it.qty)}</span>` : ""}
+            <span>📅 ${it.expiry}</span>
+          </div>
+        </div>
+        <span class="badge ${st}">${statusLabel(it.expiry)}</span>
+        <div class="item-actions">
+          <button class="icon-btn" data-edit="${it.id}" title="編集">✏️</button>
+          <button class="icon-btn" data-del="${it.id}" title="削除">🗑️</button>
+        </div>`;
+      list.appendChild(li);
+    });
+
+    list.querySelectorAll("[data-del]").forEach(b =>
+      b.addEventListener("click", () => removeItem(b.dataset.del)));
+    list.querySelectorAll("[data-edit]").forEach(b =>
+      b.addEventListener("click", () => editItem(b.dataset.edit)));
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, c =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+
+  render();
+
+  // Service Worker 登録（オフラインで起動できるようにする）
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("sw.js").catch(() => {});
+    });
+  }
+</script>
+</body>
+</html>
