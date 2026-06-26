@@ -1,5 +1,5 @@
 // Service Worker — オフラインで使えるようにアプリ本体をキャッシュする
-const CACHE = "food-manager-v1";
+const CACHE = "food-manager-v2";
 const ASSETS = [
   "./",
   "./index.html",
